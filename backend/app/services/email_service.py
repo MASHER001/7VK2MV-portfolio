@@ -11,7 +11,7 @@ logger = logging.getLogger(__name__)
 RESEND_API_URL = "https://api.resend.com/emails"
 
 
-def _send_email(to, subject, html):
+def _send_email(to, subject, html, reply_to=None):
     """
     Send an email using the Resend API.
     Returns True on success and False on failure.
@@ -30,6 +30,8 @@ def _send_email(to, subject, html):
         "subject": subject,
         "html": html,
     }
+    if reply_to:
+        payload["reply_to"] = reply_to
 
     request = urllib.request.Request(
         RESEND_API_URL,
@@ -85,6 +87,7 @@ def send_contact_notification(message):
         recipient,
         f"Portfolio Contact: {subject}",
         html,
+        reply_to=message.get("email"),
     )
 
 

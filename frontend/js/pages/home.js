@@ -58,6 +58,17 @@ setTimeout(() => {            // little hint: the label pops out and the icon wi
   setTimeout(() => { tip.classList.remove("show"); btn.classList.remove("nudge"); }, 3400);
 }, 1500);
 
+/* ---------- concealed admin login toggle ---------- */
+const copyrightToggle = document.getElementById("copyrightToggle");
+const adminLoginLink = document.getElementById("adminLoginLink");
+if (copyrightToggle && adminLoginLink) {
+  copyrightToggle.addEventListener("click", () => {
+    const showLogin = copyrightToggle.getAttribute("aria-expanded") !== "true";
+    adminLoginLink.hidden = !showLogin;
+    copyrightToggle.setAttribute("aria-expanded", String(showLogin));
+  });
+}
+
 /* ---------- card fan ---------- */
 function makeCard(p, i) {
   const small = el("small", { text: p.cap });

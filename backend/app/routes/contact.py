@@ -90,10 +90,9 @@ async def submit_contact(
     user_agent = request.headers.get("user-agent")
     await service.submit_message(payload, ip_address=ip, user_agent=user_agent)
 
-    # 4. Email (Resend). The message is already saved, so an email problem must
-    # never fail the request: the functions below only log and return True/False.
-    # They are blocking HTTP calls, so run them in a worker thread, and wait for
-    # them here (on Vercel the function can be frozen once the response is sent).
+    # 4. Email (Resend). Require the owner notification to succeed so the form
+    # cannot report delivery when the portfolio inbox was not notified. These
+    # blocking HTTP calls run in a worker thread and finish before the response.
     msg = {
         "name": payload.name,
         "email": str(payload.email),
@@ -101,10 +100,35 @@ async def submit_contact(
         "message": payload.message,
     }
     try:
-        await run_in_threadpool(email_service.send_contact_notification, msg)
+        notification_sent = await run_in_threadpool(
+            email_service.send_contact_notification, msg
+        )
+    except Exception as error:
+        logger.exception("Contact message was saved, but email delivery failed.")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=(
+                "Your message was saved, but I could not forward it to the "
+                "portfolio inbox. Please try again later."
+            ),
+        ) from error
+
+    if not notification_sent:
+        logger.error(
+            "Contact message was saved, but the owner notification was not sent."
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=(
+                "Your message was saved, but I could not forward it to the "
+                "portfolio inbox. Please try again later."
+            ),
+        )
+
+    try:
         await run_in_threadpool(email_service.send_auto_reply, msg)
     except Exception:
-        logger.exception("Contact message was saved, but email delivery failed.")
+        logger.exception("Owner was notified, but the contact auto-reply failed.")
 
     return ContactSubmitResponse()
 
